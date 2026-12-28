@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>猜猜我是誰</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--bg:#0f1b3d;--card:#1d2c5c;--gold:#f5c542;--tx:#f3f5ff;--ti:#2c62cd;--to:#1a3e96;--th:#6fa3ee55;--tl:#163480;--ts:#12306f;--st:#e85a5a;--stt:#ff8a8a}
+body[data-c=red]{--ti:#cc3a46;--to:#8c202c;--th:#f08c8c55;--tl:#64161f;--ts:#5a121c;--st:#2f6fe0;--stt:#5a8cf0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,"PingFang TC","Noto Sans TC",sans-serif}
+#app{max-width:1240px;margin:0 auto;padding:12px}
+h1{color:var(--gold);font-size:22px;margin:6px 0 10px}
+button{background:var(--gold);color:#1a1a1a;border:0;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:700;margin:3px 3px 3px 0}
+button:disabled{opacity:.4}
+button.g{background:#34457a;color:var(--tx)}
+input,select{background:#fff;color:#111;border:0;border-radius:10px;padding:10px;font-size:15px;margin:3px 3px 3px 0;max-width:100%}
+.box{background:var(--card);border-radius:12px;padding:12px;margin:10px 0}
+.log{font-size:13px;color:#b9c3ee;line-height:1.6}
+.big{font-size:20px;font-weight:800;color:var(--gold)}
+.hint{color:#b9c3ee;font-size:13px}
+.ov{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:20px;z-index:9}
+.ov .box{max-width:360px;text-align:center}
+.wrap{display:block}
+@media(min-width:900px){.wrap{display:grid;grid-template-columns:330px 1fr;gap:20px;align-items:start}.side{position:sticky;top:12px}}
+.mine-box{display:flex;gap:14px;align-items:center}
+.mine{position:relative;padding-bottom:10px;flex:none}
+.mine img{width:56px;display:block;border-radius:5px}
+.mine::after{content:"";position:absolute;left:-6px;right:-6px;bottom:0;height:10px;background:var(--st);border-top:3px solid var(--stt);border-radius:5px}
+@media(min-width:900px){.mine-box{flex-direction:column;text-align:center}.mine img{width:150px}}
+.lobby{max-width:960px;margin:0 auto}
+.tag{display:inline-block;background:#5a78dc;color:#fff;border-radius:15px;padding:5px 12px;font-size:13px;font-weight:700;margin-bottom:6px}
+.rhead{display:flex;justify-content:space-between;align-items:center;margin:14px 2px 8px}
+.rooms{display:grid;gap:8px}
+@media(min-width:700px){.rooms{grid-template-columns:1fr 1fr}}
+.room{background:var(--card);border-radius:12px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.room.full{opacity:.5}
+.room.create{border:2px solid var(--gold);display:block}
+.rn{font-size:12px;color:var(--gold)}
+.rt{font-size:18px;font-weight:700;margin:2px 0}
+button.sm{padding:4px 10px;font-size:12px;margin:0 0 0 8px}
+.top{display:flex;align-items:center;justify-content:space-between}
+button.dot{padding:0;margin:0 10px 0 0;width:26px;height:26px;border-radius:50%;background:#2c62cd;vertical-align:middle}
+button.dot.r{background:#cc3a46;margin-right:0}
+button.dot.on{box-shadow:0 0 0 3px var(--gold)}
+.ctop{margin-right:6px}
+.cbox{display:none}
+@media(min-width:900px){.ctop{display:none}.cbox{display:flex;align-items:center;gap:14px}}
+/* ===== 挑牌 ===== */
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px}
+button.tab{flex:none;background:#34457a;color:var(--tx);border-radius:15px;padding:6px 12px;font-size:13px;margin:0}
+button.tab.on{background:var(--gold);color:#1a1a1a}
+.deckwrap{display:block}
+@media(min-width:900px){.deckwrap{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}.dpanel{position:sticky;top:12px}}
+.dpanel{margin-top:6px}
+.phead{display:flex;justify-content:space-between;align-items:center}
+.bar{height:8px;background:#34457a;border-radius:4px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--gold);transition:width .25s}
+.bar.o i{background:#e4505a}
+.slots{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:10px}
+@media(min-width:900px){.slots{grid-template-columns:repeat(4,1fr);gap:10px}}
+.sl{aspect-ratio:4/5;border:2px dashed #5a6eaa;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#5a6eaa;font-weight:700;overflow:hidden}
+.sl.f{border:0;cursor:pointer}
+.sl img{width:100%;height:100%;object-fit:cover;display:block}
+.pool{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+@media(min-width:600px){.pool{grid-template-columns:repeat(6,1fr);gap:8px}}
+@media(min-width:900px){.pool{grid-template-columns:repeat(8,1fr)}}
+.pc{position:relative;aspect-ratio:4/5;border-radius:8px;overflow:hidden;cursor:pointer;background:var(--card)}
+.pc img{width:100%;height:100%;object-fit:cover;display:block}
+.pc.sel{outline:3px solid var(--gold);outline-offset:-3px}
+.pc .ck{display:none;position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;background:var(--gold)}
+.pc .ck::after{content:"";position:absolute;left:7px;top:3px;width:5px;height:10px;border:solid #1a1a1a;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.pc.sel .ck{display:block}
+.pc.lk{cursor:not-allowed}
+.pc.lk::before{content:"";position:absolute;inset:0;background:rgba(8,12,34,.7)}
+.pc .lkb{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#c8404a;color:#fff;font-size:11px;padding:3px 8px;border-radius:11px;white-space:nowrap}
+.pc.lk .lkb{display:block}
+.frozen .pc,.frozen .sl{pointer-events:none;opacity:.75}
+.dbar{position:sticky;bottom:0;background:#0a1230;padding:10px 12px;margin:10px -12px -12px;z-index:5}
+.dbar button{width:100%;margin:0}
+.cbtn button{width:100%;margin:0}
+.dpanel .cbtn{display:none}
+@media(min-width:900px){.dbar{display:none}.dpanel .cbtn{display:block}}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#e4505a;color:#fff;padding:8px 14px;border-radius:12px;font-size:14px;z-index:60}
+/* ===== 基地合體動畫 ===== */
+.fx{position:fixed;inset:0;z-index:50;overflow:hidden;background:radial-gradient(ellipse at 50% 60%,#1a2c6a 0,#0b1433 60%,#050a1c 100%)}
+.fx .stars{position:absolute;left:0;top:0;width:2px;height:2px;border-radius:50%;will-change:transform}
+.fxc{position:absolute;object-fit:cover;border-radius:8px;box-shadow:0 0 14px #7fb2ff88;will-change:transform;z-index:3}
+.frag{position:absolute;will-change:transform;z-index:2}
+.frag.b{background:#2c62cd;border:5px solid #1a3e96}
+.frag.r{background:#cc3a46;border:5px solid #8c202c}
+.fxt{position:absolute;left:0;right:0;top:5%;text-align:center;font-size:30px;font-weight:800;color:var(--gold);text-shadow:0 0 20px #f5c54299;z-index:6;pointer-events:none}
+.fxflash{position:absolute;inset:0;background:radial-gradient(circle,#fff 0,#ffe8a8 30%,transparent 70%);opacity:0;z-index:5;pointer-events:none}
+.fxban{position:absolute;left:50%;top:14%;transform:translateX(-50%);background:var(--gold);color:#1a1a1a;font-weight:800;font-size:22px;padding:8px 22px;border-radius:14px;opacity:0;z-index:6;white-space:nowrap;pointer-events:none}
+.fxfinal{position:absolute;opacity:0;z-index:1}
+.fxfinal .card{visibility:hidden}
+.fxskip{position:absolute;right:14px;bottom:14px;z-index:7}
+.fxsnd{position:absolute;right:90px;bottom:14px;z-index:7}
+#app.fxhide .tray .card{visibility:hidden}
+/* ===== 架子 ===== */
+.tray{background:var(--ti);border:7px solid var(--to);border-radius:22px;padding:12px 10px 8px;box-shadow:inset 0 6px 0 var(--th)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(6,1fr);gap:8px}}
+.slot{position:relative;padding-bottom:8px}
+.slot::after{content:"";position:absolute;left:-4px;right:-4px;bottom:0;height:14px;background:var(--tl);border-radius:5px}
+/* ===== 牌（翻轉動畫） ===== */
+.card{position:relative;z-index:1;aspect-ratio:4/5;perspective:800px;cursor:pointer;container-type:inline-size;-webkit-tap-highlight-color:transparent;border-radius:8px}
+.inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.4,.2,.2,1)}
+.card.f .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:8px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:2px 3px 0 var(--ts)}
+.face img{width:100%;height:100%;object-fit:cover;display:block}
+/* 牌背：之後要換圖案，改這一塊 .back 就好 */
+.back{transform:rotateY(180deg);background:repeating-linear-gradient(135deg,#12204e 0 6px,#1a2c68 6px 12px);border:3px solid var(--gold);display:flex;align-items:center;justify-content:center}
+.back b{font-size:46cqw;color:var(--gold);line-height:1}
+.card.s{outline:3px solid var(--gold);outline-offset:2px}
+.guessing .card:hover{outline:3px solid #ff6b6b;outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* ===== 人物資料（由「人物標籤草稿.xlsx」產生）：[編號,姓名,組別,領域,年代,外觀標籤位元] ===== */
+const RAW=[[1,"愛因斯坦",0,0,3,10],[2,"達文西",0,5,1,46],[3,"牛頓",0,0,2,40],[4,"特斯拉",0,0,3,2],[5,"伽利略",0,0,2,10],[6,"達爾文",0,0,3,10],[7,"艾倫·圖靈",0,0,3,0],[8,"阿基米德",0,0,0,10],[9,"蘇格拉底",0,1,0,10],[10,"柏拉圖",0,1,0,2],[11,"亞里斯多德",0,1,0,2],[12,"亞歷山大大帝",0,2,0,16],[13,"凱撒大帝",0,2,0,20],[14,"拿破崙",0,2,2,4],[15,"華盛頓",0,6,2,8],[16,"林肯",0,6,3,2],[17,"莎士比亞",0,4,2,2],[18,"貝多芬",0,5,2,0],[19,"莫札特",0,5,2,8],[20,"巴哈",0,5,2,8],[21,"梵谷",0,5,3,2],[22,"米開朗基羅",0,5,1,2],[23,"哥白尼",0,0,1,0],[24,"哥倫布",0,7,1,8],[25,"巴斯德",0,0,3,10],[26,"居禮夫人",1,0,3,0],[27,"埃及豔后",1,2,0,36],[28,"聖女貞德",1,3,1,16],[29,"愛達·勒芙蕾絲",1,0,3,0],[30,"南丁格爾",1,0,3,4],[31,"伊莉莎白一世",1,2,2,4],[32,"維多利亞女王",1,2,3,12],[33,"凱薩琳大帝",1,2,2,12],[34,"芙烈達·卡蘿",1,5,3,4],[35,"羅莎琳·富蘭克林",1,0,3,0],[36,"葛麗絲·霍普",1,0,3,9],[37,"凱薩琳·強森",1,0,3,1],[38,"海蒂·拉瑪",1,0,3,32],[39,"希帕提婭",1,0,1,0],[40,"珍·奧斯汀",1,4,2,4],[41,"瑪麗·雪萊",1,4,2,32],[42,"維吉尼亞·吳爾芙",1,4,3,0],[43,"艾蜜莉·狄金生",1,4,3,0],[44,"海倫·凱勒",1,6,3,0],[45,"艾蜜莉亞·厄爾哈特",1,7,3,4],[46,"瑪麗·安東妮",1,2,2,12],[47,"羅莎·帕克斯",1,6,3,1],[48,"哈莉特·塔布曼",1,6,3,4],[49,"瑪麗亞·蒙特梭利",1,1,3,8],[50,"瑞秋·卡森",1,0,3,0],[51,"孔子",2,1,0,10],[52,"老子",2,1,0,42],[53,"孫武",2,3,0,18],[54,"秦始皇",2,2,0,6],[55,"漢武帝",2,2,0,6],[56,"諸葛亮",2,3,1,6],[57,"曹操",2,3,1,22],[58,"關羽",2,3,1,22],[59,"趙雲",2,3,1,48],[60,"周瑜",2,3,1,36],[61,"司馬遷",2,4,0,6],[62,"蔡倫",2,0,1,4],[63,"張衡",2,0,1,6],[64,"華佗",2,0,1,10],[65,"祖沖之",2,0,1,6],[66,"唐太宗",2,2,1,22],[67,"李白",2,4,1,32],[68,"杜甫",2,4,1,6],[69,"蘇軾",2,4,1,6],[70,"岳飛",2,3,1,18],[71,"畢昇",2,0,1,6],[72,"鄭和",2,7,1,4],[73,"王陽明",2,1,1,6],[74,"李時珍",2,0,2,15],[75,"鄭成功",2,3,2,18],[76,"大喬",3,2,1,36],[77,"小喬",3,2,1,36],[78,"黃月瑛",3,0,1,4],[79,"貂蟬",3,2,1,36],[80,"孫尚香",3,3,1,20],[81,"甄宓",3,2,1,36],[82,"蔡文姬",3,4,1,36],[83,"西施",3,2,0,36],[84,"王昭君",3,2,0,36],[85,"楊貴妃",3,2,1,4],[86,"武則天",3,2,1,4],[87,"李清照",3,4,1,4],[88,"班昭",3,4,1,0],[89,"卓文君",3,4,0,36],[90,"上官婉兒",3,4,1,36],[91,"文成公主",3,2,1,4],[92,"長孫皇后",3,2,1,4],[93,"平陽昭公主",3,3,1,16],[94,"梁紅玉",3,3,1,16],[95,"秦良玉",3,3,2,16],[96,"婦好",3,3,0,20],[97,"黃道婆",3,0,1,12],[98,"秋瑾",3,6,3,0],[99,"林徽因",3,4,3,0],[100,"吳健雄",3,0,3,0]];
+const C=RAW.map(a=>({i:a[0],n:a[1],g:a[2],d:a[3],e:a[4],t:a[5]}));
+const GN=['西方男性','西方女性','中國男性','中國女性'];
+const p3=n=>String(n).padStart(3,'0');
+const big=c=>'img/'+p3(c.i)+'.jpg',thumb=c=>'img/t/'+p3(c.i)+'.jpg';
+/* 題目：[代號, 問題, 判斷函式]。遊戲中只會出現「24 張裡有人符合、也不是全部符合」的題目 */
+const QD=[
+ ['west','是西方人物嗎？',c=>c.g<2],['female','是女性嗎？',c=>c.g%2===1],
+ ['d0','是科學家、醫學家或發明家嗎？',c=>c.d===0],['d1','是哲學家、思想家或教育家嗎？',c=>c.d===1],['d2','是君王、帝后或宮廷人物嗎？',c=>c.d===2],['d3','是軍事將領嗎？',c=>c.d===3],['d4','是文學家或史學家嗎？',c=>c.d===4],['d5','是藝術家或音樂家嗎？',c=>c.d===5],['d6','是政治人物或社會改革者嗎？',c=>c.d===6],['d7','是探險、航海或航空人物嗎？',c=>c.d===7],
+ ['e0','是西元前出生的嗎？',c=>c.e===0],['e1','是西元 1–1500 年間出生的嗎？',c=>c.e===1],['e2','是 1500–1800 年間出生的嗎？',c=>c.e===2],['e3','是 1800 年後出生的嗎？',c=>c.e===3],
+ ['t0','戴眼鏡嗎？',c=>!!(c.t&1)],['t1','有鬍子嗎？',c=>!!(c.t&2)],['t2','戴著帽子或頭飾嗎？',c=>!!(c.t&4)],['t3','是白髮或灰髮嗎？',c=>!!(c.t&8)],['t4','穿著盔甲嗎？',c=>!!(c.t&16)],['t5','是長髮（過肩）嗎？',c=>!!(c.t&32)]
+];
+/* ===== 狀態與連線 ===== */
+const S={phase:'lobby',mine:null,oppReady:false,turn:null,sub:'',q:null,log:[],msg:'',sel:null,flip:new Set(),end:null,
+ nick:'',oppNick:'',rooms:null,creating:null,roomName:'',hostRoom:null,roomTitle:'',hostReady:false,joining:false,owner:{},myOrder:[],deckOk:false,oppOk:false,tab:0,search:'',board:[],fx:false,fxT:[],merging:false,sound:false};
+try{S.nick=localStorage.getItem('ogw_nick')||''}catch(e){}
+S.color='blue';try{if(localStorage.getItem('ogw_color')==='red')S.color='red'}catch(e){}
+document.body.dataset.c=S.color;
+let peer=null,conn=null,isHost=false,lobbyPeer=null,probeTimer=null,pc=0,res=[],pending=0;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const send=o=>{if(conn&&conn.open)conn.send(o)};
+const ID=n=>'ogw2-r'+n;
+const ROOMS=6;
+/* --- 大廳：逐間「敲門」看房間狀態 --- */
+function startLobby(){
+ if(lobbyPeer)return;
+ if(typeof Peer==='undefined'){S.msg='連線元件載入失敗，請檢查網路後重新整理';render();return}
+ lobbyPeer=new Peer();
+ lobbyPeer.on('open',()=>{probeAll();probeTimer=setInterval(probeAll,5000)});
+ lobbyPeer.on('error',e=>{
+  if(e.type==='peer-unavailable'){const m=/ogw2-r(\d)/.exec(e.message||'');if(m)probeDone(+m[1],{st:'empty'},pc);return}
+  S.msg='無法連線到連線服務，請檢查網路';if(S.phase==='lobby'&&!S.creating)render();
+ });
+}
+function stopLobby(){
+ clearInterval(probeTimer);probeTimer=null;pc++;
+ if(lobbyPeer){try{lobbyPeer.destroy()}catch(e){}lobbyPeer=null}
+}
+function probeAll(){
+ if(!lobbyPeer||!lobbyPeer.open||S.phase!=='lobby'||S.hostRoom||S.joining)return;
+ const cyc=++pc;res=[];pending=ROOMS;
+ for(let n=1;n<=ROOMS;n++){
+  const c=lobbyPeer.connect(ID(n),{reliable:true});let done=false;
+  const fin=v=>{if(done)return;done=true;probeDone(n,v,cyc);try{c.close()}catch(e){}};
+  c.on('open',()=>c.send({k:'probe'}));
+  c.on('data',m=>{if(m&&m.k==='info')fin({st:m.count>=2?'full':'wait',name:String(m.name||'').slice(0,12),host:String(m.host||'').slice(0,10)})});
+ }
+ setTimeout(()=>{if(cyc!==pc)return;for(let n=1;n<=ROOMS;n++)if(!res[n])probeDone(n,{st:'empty'},cyc)},3500);
+}
+function probeDone(n,v,cyc){
+ if(cyc!==pc||res[n])return;res[n]=v;
+ if(--pending===0){S.rooms=res.slice(1);if(!S.creating)drawRooms()}
+}
+function saveNick(v){
+ S.nick=v;try{localStorage.setItem('ogw_nick',v)}catch(e){}
+ if(S.msg){S.msg='';const m=$('#lobbymsg');if(m)m.textContent=''}
+}
+function needNick(){
+ if(S.nick.trim())return true;
+ S.msg='請先輸入暱稱';render();const i=$('#nick');if(i)i.focus();return false;
+}
+function openCreate(n){if(!needNick())return;S.creating=n;S.roomName='';drawRooms();const i=$('#rname');if(i)i.focus()}
+function cancelCreate(){S.creating=null;drawRooms()}
+function backToLobby(msg){
+ S.joining=false;S.hostRoom=null;S.hostReady=false;S.creating=null;S.msg=msg||'';S.rooms=null;
+ if(peer){try{peer.destroy()}catch(e){}peer=null}conn=null;
+ startLobby();render();
+}
+function cancelHost(){backToLobby('')}
+function onClose(){if(S.phase!=='over'){S.msg='對方已離線，請重新整理回到大廳';render()}}
+function enterPick(){S.phase='deck';S.msg='';S.joining=false;S.owner={};S.myOrder=[];S.deckOk=false;S.oppOk=false;S.tab=0;S.search='';render()}
+/* --- 房主：用固定代號建立房間，等人來敲門或加入 --- */
+function startHost(n){
+ const nick=S.nick.trim().slice(0,10),name=(S.roomName||'').trim().slice(0,12)||nick+'的房間';
+ stopLobby();isHost=true;S.hostRoom=n;S.roomTitle=name;S.hostReady=false;S.creating=null;S.msg='';
+ peer=new Peer(ID(n));
+ peer.on('open',()=>{S.hostReady=true;drawRooms()});
+ peer.on('connection',c=>{
+  c.on('data',m=>{
+   if(conn&&c===conn){onMsg(m);return}
+   if(!m)return;
+   if(m.k==='probe')c.send({k:'info',name,host:nick,count:(conn&&conn.open)?2:1});
+   else if(m.k==='join'){
+    if(conn&&conn.open){c.send({k:'full'});return}
+    conn=c;S.oppNick=String(m.nick||'').slice(0,10);c.on('close',onClose);
+    c.send({k:'ok',host:nick});enterPick();
+   }
+  });
+ });
+ peer.on('error',e=>backToLobby(e.type==='unavailable-id'?'這間剛被占用，請選別的房間':'連線錯誤：'+e.type));
+ drawRooms();
+}
+/* --- 加入者 --- */
+function joinRoom(n){
+ if(!needNick())return;
+ stopLobby();isHost=false;S.joining=true;drawRooms();
+ peer=new Peer();
+ peer.on('open',()=>{
+  const c=peer.connect(ID(n),{reliable:true});
+  c.on('open',()=>c.send({k:'join',nick:S.nick.trim().slice(0,10)}));
+  c.on('data',m=>{
+   if(conn&&c===conn){onMsg(m);return}
+   if(!m)return;
+   if(m.k==='ok'){conn=c;S.oppNick=String(m.host||'').slice(0,10);c.on('close',onClose);enterPick()}
+   else if(m.k==='full')backToLobby('這間剛被占用，請選別的房間');
+  });
+ });
+ peer.on('error',e=>backToLobby(e.type==='peer-unavailable'?'房間已關閉，請重新選擇':'連線錯誤：'+e.type));
+}
+/* ===== 挑牌（即時鎖定：房主統一裁決，先到先得） ===== */
+const role=()=>isHost?'h':'g';
+const cnt=r=>Object.values(S.owner).filter(x=>x===r).length;
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),1800)}
+function pickCard(id){
+ if(S.phase!=='deck'||S.deckOk)return;
+ const o=S.owner[id],me=role();
+ if(o===me){
+  if(isHost){delete S.owner[id];S.myOrder=S.myOrder.filter(x=>x!==id);send({k:'ul',id});updDeck()}else send({k:'drop',id});
+  return;
+ }
+ if(o){toast('這張已被對手選走');return}
+ if(cnt(me)>=12){toast('已經選滿 12 張，請先取消一張');return}
+ if(isHost){S.owner[id]='h';S.myOrder.push(id);send({k:'lk',id,by:'h'});updDeck()}else send({k:'want',id});
+}
+function updDeck(){if(S.phase==='deck'){drawDeck();updateLocks()}}
+function confirmDeck(){if(S.myOrder.length!==12||S.deckOk)return;S.deckOk=true;send({k:'deckok'});updDeck();checkStart()}
+function unconfirm(){if(S.merging)return;S.deckOk=false;send({k:'deckno'});updDeck()}
+function checkStart(){
+ if(!isHost||!S.deckOk||!S.oppOk||S.merging||cnt('h')!==12||cnt('g')!==12)return;
+ const order=Object.keys(S.owner).map(Number);
+ for(let i=order.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[order[i],order[j]]=[order[j],order[i]]}
+ send({k:'board',order});startMerge(order);
+}
+function startMerge(order){
+ S.merging=true;S.board=order;S.phase='pick';S.sel=null;S.mine=null;S.flip=new Set();S.sub='';S.fx=true;render();setTimeout(runFx,60);
+}
+/* ===== 挑牌畫面 ===== */
+function drawTabs(){
+ const cn=[100,25,25,25,25],nm=['全部',...GN];
+ $('#tabs').innerHTML=nm.map((n,i)=>`<button class="tab${S.tab===i?' on':''}" onclick="setTab(${i})">${n}（${cn[i]}）</button>`).join('');
+}
+function setTab(i){S.tab=i;drawTabs();drawPool()}
+function drawPool(){
+ const q=S.search.trim();
+ const list=C.filter(c=>(S.tab===0||c.g===S.tab-1)&&(!q||c.n.includes(q)));
+ $('#pool').innerHTML=list.length?list.map(c=>`<div class="pc" data-i="${c.i}" onclick="pickCard(${c.i})"><img loading="lazy" src="${thumb(c)}" alt="${c.n}"><i class="ck"></i><b class="lkb">對方已選</b></div>`).join(''):'<div class="hint">找不到符合的人物</div>';
+ updateLocks();
+}
+function updateLocks(){
+ const me=role();
+ document.querySelectorAll('.pc').forEach(el=>{const o=S.owner[+el.dataset.i];el.classList.toggle('sel',o===me);el.classList.toggle('lk',!!o&&o!==me)});
+}
+function drawDeck(){
+ const me=role(),n=S.myOrder.length,on=cnt(me==='h'?'g':'h');
+ let sl='';
+ for(let k=0;k<12;k++){const id=S.myOrder[k];sl+=id?`<div class="sl f" onclick="pickCard(${id})"><img src="${thumb(C[id-1])}" alt="${C[id-1].n}"></div>`:`<div class="sl">${k+1}</div>`}
+ const btn=S.deckOk?`<button class="g" onclick="unconfirm()">取消確定</button>`:`<button ${n===12?'':'disabled'} onclick="confirmDeck()">${n===12?'確定牌組':'還差 '+(12-n)+' 張才能確定牌組'}</button>`;
+ $('#dpanel').innerHTML=`<div class="phead"><b class="big" style="font-size:18px">你的牌組</b><span>已選 ${n} / 12</span></div><div class="bar"><i style="width:${n/12*100}%"></i></div>
+  <div class="hint" style="color:#f08c8c">對手：已選 ${on} / 12${S.oppOk?'（已確定）':''}</div><div class="bar o"><i style="width:${on/12*100}%"></i></div>
+  <div class="slots">${sl}</div>
+  <div class="hint" style="margin:8px 0">${S.deckOk?'已確定，等對手確定後就會開始合體':'點右邊的牌加入，再點一次取消。灰色「對方已選」的牌無法選'}</div>
+  <div class="cbtn">${btn}</div><div class="box cbox"><span>架子顏色</span>${dots()}</div>`;
+ $('#dbar').innerHTML=btn;
+ const dw=document.querySelector('.deckwrap');if(dw)dw.classList.toggle('frozen',S.deckOk);
+}
+/* ===== 基地合體動畫 ===== */
+let AC=null;
+function toggleSnd(b){
+ S.sound=!S.sound;b.textContent=S.sound?'🔊':'🔇';
+ if(S.sound&&!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){S.sound=false;b.textContent='🔇'}}
+}
+function sfx(kind){
+ if(!S.sound||!AC)return;const t=AC.currentTime;
+ if(kind==='whoosh'||kind==='crack'){
+  const n=Math.floor(AC.sampleRate*.7),buf=AC.createBuffer(1,n,AC.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+  const s=AC.createBufferSource();s.buffer=buf;const f=AC.createBiquadFilter();f.type='bandpass';
+  f.frequency.setValueAtTime(kind==='crack'?2500:300,t);f.frequency.exponentialRampToValueAtTime(kind==='crack'?400:3000,t+.6);
+  const g=AC.createGain();g.gain.value=.25;s.connect(f);f.connect(g);g.connect(AC.destination);s.start(t);
+ }else{
+  const o=AC.createOscillator(),g=AC.createGain();o.type=kind==='boom'?'sine':'square';
+  o.frequency.setValueAtTime(kind==='boom'?120:700,t);o.frequency.exponentialRampToValueAtTime(kind==='boom'?30:300,t+.4);
+  g.gain.setValueAtTime(.4,t);g.gain.exponentialRampToValueAtTime(.001,t+(kind==='boom'?.6:.12));
+  o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.7);
+ }
+}
+function finishFx(){
+ S.fxT.forEach(clearTimeout);S.fxT=[];
+ const fx=document.querySelector('.fx');if(fx)fx.remove();
+ if(S.fx){S.fx=false;render()}
+}
+function runFx(){
+ const tray=document.querySelector('.tray');
+ if(!S.fx)return;
+ if(!tray||!Element.prototype.animate){finishFx();return}
+ const W=innerWidth,H=innerHeight,small=W<700;
+ const rm=matchMedia('(prefers-reduced-motion: reduce)').matches,D=rm?2000:6000;
+ const cardEls=[...document.querySelectorAll('.tray .card')];
+ const mineIds=S.myOrder.slice(),oppIds=S.board.filter(id=>!mineIds.includes(id));
+ const pad=10,gap=6;
+ const cw=Math.max(40,Math.min(Math.floor(((small?W*.82:W*.34)-2*pad-3*gap)/4),Math.floor((H*(small?.36:.62)-2*pad-8-48)/3.75)));
+ const ch=Math.round(cw*1.25),rw=2*pad+4*cw+3*gap,rh=2*pad+3*(ch+16)+8;
+ const P={mine:small?[(W-rw)/2,H-rh-H*.07]:[W*.07,(H-rh)/2],opp:small?[(W-rw)/2,H*.07]:[W-rw-W*.07,(H-rh)/2]};
+ const COL={mine:S.color==='red'?'r':'b',opp:S.color==='red'?'b':'r'};
+ const fx=document.createElement('div');fx.className='fx';
+ fx.innerHTML='<div class="stars"></div><div class="fxt"></div><div class="fxflash"></div><div class="fxban">共同棋盤完成</div><button class="g fxskip" onclick="finishFx()">跳過</button><button class="g fxsnd" onclick="toggleSnd(this)">'+(S.sound?'🔊':'🔇')+'</button>';
+ const stars=fx.querySelector('.stars');
+ stars.style.boxShadow=Array.from({length:70},()=>`${Math.random()*W|0}px ${(Math.random()*2-1)*H|0}px 0 ${Math.random()<.3?1:0}px #cfe0ff`).join(',');
+ const T=(ms,fn)=>S.fxT.push(setTimeout(fn,ms*D/6000));
+ const tr=tray.getBoundingClientRect();
+ if(tr.left>260){const tt=fx.querySelector('.fxt'),bb=fx.querySelector('.fxban');tt.style.right=(W-tr.left+10)+'px';tt.style.top='36%';bb.style.left=(tr.left/2)+'px';bb.style.top='50%'}
+ const fin=tray.cloneNode(true);fin.className='tray fxfinal';
+ Object.assign(fin.style,{left:tr.left+'px',top:tr.top+'px',width:tr.width+'px',height:tr.height+'px'});fx.appendChild(fin);
+ const A=(el,kf)=>el.animate(kf,{duration:D,fill:'forwards'});
+ const rnd=(a,b)=>a+Math.random()*(b-a);
+ const cs=[W/2,H/2-H*.04];
+ /* 架子碎片 */
+ ['mine','opp'].forEach(k=>{
+  const [x0,y0]=P[k],cx=x0+rw/2,cy=y0+rh/2;
+  for(let q=0;q<4;q++){
+   const el=document.createElement('div');el.className='frag '+COL[k];
+   const w=rw/2,h=rh/2,l=x0+(q%2)*w,t=y0+(q>>1)*h,R='22px';
+   el.style.cssText=`left:${l}px;top:${t}px;width:${w}px;height:${h}px;border-radius:${q==0?R+' 0 0 0':q==1?'0 '+R+' 0 0':q==2?'0 0 0 '+R:'0 0 '+R+' 0'}`;
+   fx.appendChild(el);
+   const fcx=l+w/2,fcy=t+h/2,ux=fcx-cx,uy=fcy-cy,n=Math.hypot(ux,uy)||1;
+   const tx=tr.left+(q%2)*tr.width,ty=tr.top+(q>>1)*tr.height;
+   A(el,[
+    {offset:0,opacity:0,transform:'translate(0,0) rotate(0deg) scale(.6)'},
+    {offset:.11,opacity:1,transform:'translate(0,0) rotate(0deg) scale(1)',easing:'ease-out'},
+    {offset:.15,opacity:1,transform:'translate(0,0) rotate(0deg) scale(1)',easing:'ease-in-out'},
+    {offset:.32,opacity:1,transform:`translate(${ux/n*rnd(70,110)}px,${uy/n*rnd(70,110)}px) rotate(${rnd(-18,18)}deg) scale(1)`,easing:'ease-in-out'},
+    {offset:.57,opacity:1,transform:`translate(${W*(q%2?.8:.2)-fcx}px,${H*(q>>1?.78:.22)-fcy}px) rotate(${rnd(-50,50)}deg) scale(.55)`,easing:'cubic-bezier(.3,0,.2,1)'},
+    {offset:.76,opacity:1,transform:`translate(${tx-fcx}px,${ty-fcy}px) rotate(0deg) scale(.3)`,easing:'ease-in'},
+    {offset:.8,opacity:0,transform:`translate(${tx-fcx}px,${ty-fcy}px) rotate(0deg) scale(.1)`},
+    {offset:1,opacity:0,transform:`translate(${tx-fcx}px,${ty-fcy}px) rotate(0deg) scale(.1)`}
+   ]);
+  }
+ });
+ /* 24 張牌 */
+ [['mine',mineIds],['opp',oppIds]].forEach(([k,ids])=>{
+  const [x0,y0]=P[k],cx=x0+rw/2,cy=y0+rh/2;
+  ids.forEach((id,j)=>{
+   const el=document.createElement('img');el.className='fxc';el.src=big(C[id-1]);
+   const l=x0+pad+(j%4)*(cw+gap),t=y0+pad+Math.floor(j/4)*(ch+16),sx=l+cw/2,sy=t+ch/2;
+   el.style.cssText=`left:${l}px;top:${t}px;width:${cw}px;height:${ch}px`;fx.appendChild(el);
+   const idx=S.board.indexOf(id),fr=cardEls[idx].getBoundingClientRect();
+   const dx=fr.left+fr.width/2-sx,dy=fr.top+fr.height/2-sy,fs=fr.width/cw;
+   const a=2*Math.PI*idx/24+rnd(0,.3),r=Math.min(W,H)*rnd(.18,.32);
+   const scx=cs[0]+Math.cos(a)*r*(small?.9:1.6),scy=cs[1]+Math.sin(a)*r*(small?1.25:.8);
+   const ux=sx-cx,uy=sy-cy,n=Math.hypot(ux,uy)||1,o5=.72+idx/24*.08;
+   A(el,[
+    {offset:0,opacity:0,transform:'translate(0,0) rotate(0deg) scale(.5)'},
+    {offset:.05+j*.004,opacity:0,transform:'translate(0,0) rotate(0deg) scale(.5)'},
+    {offset:.12,opacity:1,transform:'translate(0,0) rotate(0deg) scale(1)',easing:'ease-out'},
+    {offset:.15,opacity:1,transform:'translate(0,0) rotate(0deg) scale(1)',easing:'ease-in-out'},
+    {offset:.32,opacity:1,transform:`translate(${ux/n*rnd(60,100)+rnd(-10,10)}px,${uy/n*rnd(60,100)+rnd(-10,10)}px) rotate(${rnd(-25,25)}deg) scale(1.05)`,easing:'ease-in-out'},
+    {offset:.57,opacity:1,transform:`translate(${scx-sx}px,${scy-sy}px) rotate(${rnd(-200,200)}deg) scale(.85)`,easing:'cubic-bezier(.3,0,.2,1)'},
+    {offset:o5,opacity:1,transform:`translate(${dx}px,${dy}px) rotate(0deg) scale(${fs})`,easing:'ease-out'},
+    {offset:1,opacity:1,transform:`translate(${dx}px,${dy}px) rotate(0deg) scale(${fs})`}
+   ]);
+  });
+ });
+ /* 星空上升、最終架子、閃光、震動、橫幅 */
+ A(stars,[{offset:0,transform:'translateY(0)'},{offset:.32,transform:'translateY(0)'},{offset:.57,transform:'translateY('+H*.9+'px)'},{offset:1,transform:'translateY('+H*.9+'px)'}]);
+ A(fin,[{offset:0,opacity:0,transform:'scale(1.12)'},{offset:.6,opacity:0,transform:'scale(1.12)'},{offset:.74,opacity:1,transform:'scale(1)',boxShadow:'0 0 0 0 #f5c54200'},{offset:.8,opacity:1,transform:'scale(1)',boxShadow:'0 0 60px 14px #f5c542'},{offset:.95,opacity:1,transform:'scale(1)',boxShadow:'0 0 26px 4px #f5c54288'},{offset:1,opacity:1,transform:'scale(1)',boxShadow:'0 0 26px 4px #f5c54288'}]);
+ A(fx.querySelector('.fxflash'),[{offset:0,opacity:0},{offset:.73,opacity:0},{offset:.76,opacity:.9},{offset:.87,opacity:0},{offset:1,opacity:0}]);
+ A(fx.querySelector('.fxban'),[{offset:0,opacity:0},{offset:.82,opacity:0},{offset:.87,opacity:1},{offset:1,opacity:1}]);
+ A(fx,[{offset:0,transform:'none'},{offset:.73,transform:'none'},{offset:.745,transform:'translate(6px,-4px)'},{offset:.76,transform:'translate(-6px,4px)'},{offset:.775,transform:'translate(4px,3px)'},{offset:.79,transform:'translate(-3px,-2px)'},{offset:.8,transform:'none'},{offset:1,transform:'none'}]);
+ document.body.appendChild(fx);
+ /* 標題與音效 */
+ const ttl=fx.querySelector('.fxt');
+ [[0,'兩座基地'],[900,'分裂！'],[1900,'升空・洗牌'],[3400,'組合！'],[4900,'合體完成！']].forEach(([ms,t])=>T(ms,()=>{ttl.textContent=t}));
+ T(900,()=>sfx('crack'));T(1900,()=>sfx('whoosh'));T(4100,()=>sfx('clack'));T(4400,()=>sfx('clack'));T(4500,()=>sfx('boom'));
+ T(6050,finishFx);
+}
+/* ===== 遊戲流程 ===== */
+const bc=i=>C[S.board[i]-1];
+function confirmPick(){S.mine=S.sel;send({k:'ready'});tryStart();render()}
+function tryStart(){if(isHost&&S.phase==='pick'&&S.mine!==null&&S.oppReady&&!S.fx){const hf=Math.random()<.5;send({k:'start',hostFirst:hf});begin(hf)}}
+function begin(hf){S.phase='play';S.turn=(isHost===hf)?'me':'opp';S.sub=S.turn==='me'?'idle':'wait';S.flip=new Set();render()}
+function ask(q,key){if(!q)return;S.q={t:q,key};S.sub='waitAns';send({k:'ask',q,key});render()}
+function askTag(){const q=QD[+$('#tag').value];ask(q[1],q[0])}
+function askFree(){ask($('#free').value.trim().slice(0,60),null)}
+function answer(a){S.log.push('對方問「'+S.q.t+'」→ 你答：'+(a?'是':'不是'));send({k:'ans',a});S.turn='me';S.sub='idle';render()}
+function doGuess(i){if(!confirm('確定要猜「'+bc(i).n+'」嗎？猜錯就輸了！'))return;send({k:'guess',i});S.sub='waitRes';render()}
+function finish(win,text){S.phase='over';S.end={win,text};render()}
+function onMsg(m){
+ if(!m||typeof m!=='object')return;
+ switch(m.k){
+ case 'want':if(!isHost)return;{const id=+m.id;if(!(id>=1&&id<=100))return;if(S.owner[id]||S.oppOk||cnt('g')>=12){send({k:'deny',id});return}S.owner[id]='g';send({k:'lk',id,by:'g'});updDeck()}break;
+ case 'drop':if(!isHost||S.oppOk)return;{const id=+m.id;if(S.owner[id]==='g'){delete S.owner[id];send({k:'ul',id});updDeck()}}break;
+ case 'lk':if(isHost)return;{const id=+m.id;S.owner[id]=m.by;if(m.by==='g'&&!S.myOrder.includes(id))S.myOrder.push(id);updDeck()}break;
+ case 'ul':if(isHost)return;{const id=+m.id;delete S.owner[id];S.myOrder=S.myOrder.filter(x=>x!==id);updDeck()}break;
+ case 'deny':toast('剛被對手選走了，請選別張');break;
+ case 'deckok':S.oppOk=true;updDeck();checkStart();break;
+ case 'deckno':if(!S.merging){S.oppOk=false;updDeck()}break;
+ case 'board':if(!isHost&&Array.isArray(m.order)&&m.order.length===24&&!S.merging)startMerge(m.order.map(Number));break;
+ case 'ready':S.oppReady=true;tryStart();if(S.phase==='pick'&&!S.fx)render();break;
+ case 'start':begin(m.hostFirst);break;
+ case 'ask':if(typeof m.q==='string'){S.q={t:m.q.slice(0,60),key:m.key};S.sub='mustAnswer';render()}break;
+ case 'ans':S.log.push('你問「'+S.q.t+'」→ 對方答：'+(m.a?'是':'不是'));S.turn='opp';S.sub='wait';render();break;
+ case 'guess':{const ok=m.i===S.mine,g=S.board[m.i]?bc(m.i).n:'?';send({k:'res',ok,secret:S.mine});finish(!ok,ok?'對方猜中了你的人物「'+bc(S.mine).n+'」，你輸了':'對方猜「'+g+'」，猜錯了，你贏了！你的人物是「'+bc(S.mine).n+'」')}break;
+ case 'res':{const s=S.board[m.secret]?bc(m.secret).n:'?';finish(m.ok,m.ok?'猜中了！對方的人物就是「'+s+'」':'猜錯了⋯對方的人物其實是「'+s+'」')}break;
+ }
+}
+function cc(i,el){
+ if(S.fx)return;
+ if(S.phase==='pick'){S.sel=i;render();return}
+ if(S.phase!=='play')return;
+ if(S.sub==='guess'){doGuess(i);return}
+ if(S.flip.has(i))S.flip.delete(i);else S.flip.add(i);
+ el.classList.toggle('f');
+}
+/* ===== 架子顏色 ===== */
+function dots(){
+ return `<span class="sw"><button class="dot${S.color==='blue'?' on':''}" data-c="blue" onclick="setColor('blue')" aria-label="藍色"></button><button class="dot r${S.color==='red'?' on':''}" data-c="red" onclick="setColor('red')" aria-label="紅色"></button></span>`;
+}
+function setColor(c){
+ S.color=c;document.body.dataset.c=c;try{localStorage.setItem('ogw_color',c)}catch(e){}
+ document.querySelectorAll('.dot').forEach(b=>b.classList.toggle('on',b.dataset.c===c));
+ const l=$('#clabel');if(l)l.textContent='已選：'+(c==='red'?'紅色':'藍色');
+}
+/* ===== 大廳畫面 ===== */
+function drawRooms(){
+ const el=$('#roomsBox');if(!el)return;
+ if(S.hostRoom){el.innerHTML=`<div class="box"><div class="big">${S.hostReady?'等待對手加入（1/2）':'建立房間中⋯'}</div><div style="margin:6px 0">房間 ${S.hostRoom}・${esc(S.roomTitle)}</div><div class="hint">請同事打開同一個網址，在大廳按「加入」</div><button class="g" onclick="cancelHost()">取消房間</button></div>`;return}
+ if(S.joining){el.innerHTML='<div class="box">加入中⋯</div>';return}
+ if(!S.rooms){el.innerHTML='<div class="box hint">正在查看房間⋯</div>';return}
+ el.innerHTML=`<div class="rhead"><b>選一個房間</b><span class="hint">每 5 秒自動更新<button class="g sm" onclick="probeAll()">更新</button></span></div><div class="rooms">`+S.rooms.map((r,i)=>roomHTML(r,i+1)).join('')+'</div>';
+}
+function roomHTML(r,n){
+ if(S.creating===n)return `<div class="room create"><div class="big" style="font-size:15px">房間 ${n}・建立房間</div><div class="hint" style="margin-top:8px">房間名稱（最多 12 字）</div><input id="rname" maxlength="12" value="${esc(S.roomName)}" placeholder="例如：午休來戰" style="width:100%" oninput="S.roomName=this.value;$('#cnt').textContent=this.value.length+'/12'"><div class="hint" style="text-align:right"><span id="cnt">${S.roomName.length}/12</span></div><button onclick="startHost(${n})">建立並等待</button><button class="g" onclick="cancelCreate()">取消</button></div>`;
+ if(r.st==='empty')return `<div class="room"><div><div class="rn">房間 ${n}</div><div class="rt">空位</div><div class="hint">點「建立」幫房間取名字</div></div><button class="g" onclick="openCreate(${n})">建立</button></div>`;
+ const full=r.st==='full';
+ return `<div class="room${full?' full':''}"><div><div class="rn">房間 ${n}</div><div class="rt">${esc(r.name)}</div><div class="hint">房主：${esc(r.host)}・${full?'遊戲中（2/2）':'等待對手（1/2）'}</div></div>${full?'<span class="hint">已滿</span>':`<button onclick="joinRoom(${n})">加入</button>`}</div>`;
+}
+/* ===== 畫面 ===== */
+function grid(){
+ return '<div class="tray'+(S.sub==='guess'?' guessing':'')+'"><div class="grid">'+S.board.map((id,i)=>{const c=C[id-1];return `<div class="slot"><div class="card ${S.flip.has(i)?'f':''} ${S.phase==='pick'&&S.sel===i?'s':''}" onclick="cc(${i},this)"><div class="inner"><div class="face"><img src="${big(c)}" alt="${c.n}"></div><div class="face back"><b>?</b></div></div></div></div>`}).join('')+'</div></div>';
+}
+function mineBox(){
+ const c=bc(S.mine);
+ return `<div class="box mine-box"><div class="mine"><img src="${big(c)}" alt=""></div><div><div class="hint">你的秘密人物（對方看不到）</div><div class="big" style="font-size:16px">${c.n}</div></div></div>`;
+}
+function panel(){
+ if(S.sub==='idle'){
+  const ok=QD.filter(q=>{const n=S.board.filter(id=>q[2](C[id-1])).length;return n>0&&n<S.board.length});
+  return `<div class="box"><div class="big">輪到你了</div>
+  <select id="tag">${ok.map(q=>`<option value="${QD.indexOf(q)}">${q[1]}</option>`).join('')}</select><button onclick="askTag()">問</button><br>
+  <input id="free" maxlength="60" placeholder="或自己打問題"><button onclick="askFree()">問</button><br>
+  <button class="g" onclick="S.sub='guess';render()">我要猜答案</button></div>`;
+ }
+ if(S.sub==='waitAns')return `<div class="box">已問：「${esc(S.q.t)}」，等對方回答⋯</div>`;
+ if(S.sub==='mustAnswer'){
+  const q=QD.find(x=>x[0]===S.q.key);
+  const h=q?`<div class="hint">參考：你的人物對這題是「${q[2](bc(S.mine))?'是':'不是'}」</div>`:'';
+  return `<div class="box"><div class="big">對方問：</div><div style="font-size:18px;margin:6px 0">${esc(S.q.t)}</div>${h}<button onclick="answer(true)">是</button><button class="g" onclick="answer(false)">不是</button></div>`;
+ }
+ if(S.sub==='guess')return `<div class="box">點架子上的人物來猜，猜錯就輸了！<br><button class="g" onclick="S.sub='idle';render()">取消</button></div>`;
+ if(S.sub==='waitRes')return `<div class="box">等待結果⋯</div>`;
+ return `<div class="box">對方的回合，等他發問⋯</div>`;
+}
+function renderDeck(){
+ const app=$('#app');app.className='';
+ app.innerHTML=`<div class="top"><h1>🕵️ 挑選你的 12 張牌</h1><span class="ctop">${dots()}</span></div><div class="hint">你：${esc(S.nick)}　對手：${esc(S.oppNick)}</div>
+ <div class="deckwrap"><div class="box dpanel" id="dpanel"></div><div class="dmain"><div class="tabs" id="tabs"></div><input id="srch" placeholder="搜尋名字，例如「牛頓」" value="${esc(S.search)}" oninput="S.search=this.value;drawPool()" style="width:100%"><div class="pool" id="pool" style="margin-top:8px"></div></div></div><div class="dbar" id="dbar"></div>`;
+ drawTabs();drawPool();drawDeck();
+}
+function render(){
+ if(S.phase==='deck'){renderDeck();return}
+ const app=$('#app');app.className=S.fx?'fxhide':'';
+ const wrap=side=>`<div class="wrap"><div class="side">${side}</div>${grid()}</div>`;
+ let h='<div class="top"><h1>🕵️ 辦公室猜猜我是誰</h1>'+(S.phase==='lobby'?'':`<span class="ctop">${dots()}</span>`)+'</div>'+(S.phase==='lobby'?'':`<div class="hint">你：${esc(S.nick)}　對手：${esc(S.oppNick)}</div><div class="box cbox"><span>架子顏色</span>${dots()}</div>`);
+ const msg=S.msg?`<div class="hint">${esc(S.msg)}</div>`:'';
+ if(S.phase==='lobby'){
+  h+=`<div class="lobby"><div class="tag">1 對 1 對戰・每間 2 人</div><div class="box"><div class="hint">你的暱稱</div><input id="nick" maxlength="10" placeholder="例如：小華" value="${esc(S.nick)}" oninput="saveNick(this.value)" style="width:100%"><div class="hint" id="lobbymsg" style="color:#ffb3b3">${esc(S.msg)}</div></div><div class="box"><div class="hint">你的架子顏色</div><div style="margin:8px 0">${dots()}<span id="clabel" style="margin-left:14px">已選：${S.color==='red'?'紅色':'藍色'}</span></div><div class="hint">只有你自己看得到，不影響對手</div></div><div id="roomsBox"></div></div>`;
+ }else if(S.phase==='pick'){
+  h=wrap(h+`<div class="box"><div class="big">選你的秘密人物</div>${S.mine===null?'<div class="hint">點架子上的一張牌，再按確定</div><button onclick="confirmPick()" '+(S.sel===null||S.fx?'disabled':'')+'>確定選他</button>':'<div class="hint">已選「'+bc(S.mine).n+'」，等對方選好⋯</div>'}${msg}</div>`);
+ }else if(S.phase==='play'){
+  h=wrap(h+mineBox()+panel()+(msg?`<div class="box">${msg}</div>`:'')+'<div class="hint" style="margin:6px 2px">點架子上的牌可以蓋牌／翻牌</div>'+(S.log.length?`<div class="box log">${S.log.slice(-6).map(esc).join('<br>')}</div>`:''));
+ }else if(S.phase==='over'){
+  h=wrap(h)+`<div class="ov"><div class="box"><div class="big">${S.end.win?'🎉 你贏了':'😵 你輸了'}</div><p>${esc(S.end.text)}</p><button onclick="location.reload()">再玩一局</button></div></div>`;
+ }
+ app.innerHTML=h;
+ if(S.phase==='lobby')drawRooms();
+}
+render();startLobby();
+</script>
+</body>
+</html>
