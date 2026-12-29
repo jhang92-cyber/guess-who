@@ -494,7 +494,7 @@ function render(){
  if(S.phase==='deck'){renderDeck();return}
  const app=$('#app');app.className=S.fx?'fxhide':'';
  const wrap=side=>`<div class="wrap"><div class="side">${side}</div>${grid()}</div>`;
- let h='<div class="top"><h1>🕵️ 辦公室猜猜我是誰</h1>'+(S.phase==='lobby'?'':`<span class="ctop">${dots()}</span>`)+'</div>'+(S.phase==='lobby'?'':`<div class="hint">你：${esc(S.nick)}　對手：${esc(S.oppNick)}</div><div class="box cbox"><span>架子顏色</span>${dots()}</div>`);
+ let h='<div class="top"><h1>🕵️ 猜猜我是誰</h1>'+(S.phase==='lobby'?'':`<span class="ctop">${dots()}</span>`)+'</div>'+(S.phase==='lobby'?'':`<div class="hint">你：${esc(S.nick)}　對手：${esc(S.oppNick)}</div><div class="box cbox"><span>架子顏色</span>${dots()}</div>`);
  const msg=S.msg?`<div class="hint">${esc(S.msg)}</div>`:'';
  if(S.phase==='lobby'){
   h+=`<div class="lobby"><div class="tag">1 對 1 對戰・每間 2 人</div><div class="box"><div class="hint">你的暱稱</div><input id="nick" maxlength="10" placeholder="例如：小華" value="${esc(S.nick)}" oninput="saveNick(this.value)" style="width:100%"><div class="hint" id="lobbymsg" style="color:#ffb3b3">${esc(S.msg)}</div></div><div class="box"><div class="hint">你的架子顏色</div><div style="margin:8px 0">${dots()}<span id="clabel" style="margin-left:14px">已選：${S.color==='red'?'紅色':'藍色'}</span></div><div class="hint">只有你自己看得到，不影響對手</div></div><div id="roomsBox"></div></div>`;
